@@ -5,6 +5,8 @@ import numpy as np
 from unidecode import unidecode
 from collections import defaultdict
 
+ADS_DEV_KEY = '6YZse6rBJxHGBDvWpkzn4FuX7LVheVL8WQdOolRm'
+
 def get_ads_papers(query, astronomy_collection=True, past_week=False, allowed_types=["article", "eprint"],
                    remove_known_papers=False):
     """Get papers from NASA/ADS based on a query
@@ -43,6 +45,7 @@ def get_ads_papers(query, astronomy_collection=True, past_week=False, allowed_ty
     for paper in papers:
         if paper.doctype in allowed_types:
             year, month, _ = map(int, paper.pubdate.split("-"))
+            month = max(month, 1)
             papers_dict_list.append({
                 "link": f"https://ui.adsabs.harvard.edu/abs/{paper.bibcode}/abstract",
                 "title": paper.title[0],
@@ -100,7 +103,7 @@ def check_uw_authors(paper, uw_authors):
 
 def filter_known_papers(papers_dict_list):
     papers = pd.read_csv("data/papers.csv")
-    known_papers = [p.lower() for p in papers['title'].values]
+    known_papers = [p.lower() for p in papers['title'].dropna().values]
     new_papers = []
     for paper in papers_dict_list:
         if paper['title'].lower() not in known_papers:
@@ -116,11 +119,13 @@ def get_uw_authors():
         uw_authors[row['last_name'].lower()].append(row['first_name'].lower())
         uw_authors[row['last_name'].lower()].append(row['first_name'][0].lower())
 
-    # HACK: add David and Chester's alternate names
+    # HACK: add David and Chester's alternate names (as well as Tom/Thomas Quinn and Andy)
     uw_authors["wang"].append("yuankun")
     uw_authors["wang"].append("y")
-    uw_authors["li"].append("zhufo")
+    uw_authors["li"].append("zhuofo")
     uw_authors["li"].append("z")
+    uw_authors["quinn"].append("thomas")
+    uw_authors["tzanidakis"].append("anastasios")
     return uw_authors
 
 

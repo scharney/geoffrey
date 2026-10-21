@@ -8,7 +8,7 @@ orcid,first_name,last_name,role,slack_id
 0000-0003-1996-9252,Mario,Juric,Professor,U010S079NBT
 0000-0003-2184-1581,Emily,Levesque,Associate Professor,U01GBVAGR96
 0000-0001-7961-9735,Matt,McQuinn,Associate Professor,U01J9HFB84R
-0000-0002-1386-1710,Vikki,Meadows,Professor,U01ELJS3T4P
+0000-0002-1386-1710,Victoria,Meadows,Professor,U01ELJS3T4P
 0000-0001-5510-2803,Tom,Quinn,Professor,U01F1FC21QT
 0000-0003-2486-3858,Jose,Sanchez-Gallego,Research Assistant Professor,U03DBQWGBK9
 0000-0002-7327-565X,Sarah,Tuttle,Associate Professor,U0114TCRCQ4
@@ -24,21 +24,19 @@ orcid,first_name,last_name,role,slack_id
 0000-0002-0355-0134,Jess,Werk,Professor,U01A7Q03KPZ
 0000-0001-5250-2633,Zeljko,Ivezic,Professor,U01F1EW0ARZ
 0000-0002-7961-6881,Jessica,Birky,Graduate Student,U01154FQPGD
-0000-0002-9040-672X,Bonni,Choi,Graduate Student,U02FJLS4YAH
+0000-0002-9040-672X,Bo-Eun,Choi,Graduate Student,U02FJLS4YAH
 0000-0003-3429-4142,Miles,Currie,Graduate Student,U010YQHC1R7
-0000-0002-8928-3929,Hector Emanuel Delgado,Diaz,Graduate Student,U010VED695F
+0000-0002-8928-3929,Hector Emanuel Delgado,Delgado Diaz,Graduate Student,U010VED695F
 0000-0003-4521-2421,Sam,Garza,Graduate Student,U02G1R7KW0M
 0000-0002-4061-3827,Bethlee M.,Lindor,Graduate Student,U011BDR17PZ
 0000-0001-5820-3925,Joachim,Moeyens,Graduate Student,U02RRQMBN2X
 0000-0002-7712-6678,Steven,Stetzler,Graduate Student,U010SK3UUKC
 0000-0003-4471-1042,Gabrielle,Suissa,Graduate Student,U01B2BKKF54
-0000-0001-5455-6678,Lupita,Tovar,Graduate Student,U03L4QRK540
-0000-0002-6440-1087,Debby,Tran,Graduate Student,U010VE65WMP
 0000-0003-0484-3331,Andy,Tzanidakis,Graduate Student,U02FY2SBD4N
 0000-0001-5538-0395,David,Wang,Graduate Student,U01BMJWRBPB
 0000-0001-6320-2230,Tobin,Wainer,Graduate Student,U040VGSE4H5
 0000-0002-2495-3514,John Franklin,Crenshaw,Graduate Student,U01TEM0FWQ4
-0000-0002-0604-5440,Lauryn,Williams,Graduate Student,U041NNKKASD
+0000-0002-0604-5440,Lauryn E.,Williams,Graduate Student,U041NNKKASD
 0000-0003-4285-4453,Chester,Li,Graduate Student,U041A11D56X
 0009-0009-9700-1811,Binh,Nguyen,Graduate Student,U05QZV81DUP
 0000-0002-8766-6627,Hurum Maksora,Tohfa,Graduate Student,U05RBHZ2M0D
@@ -46,8 +44,8 @@ orcid,first_name,last_name,role,slack_id
 0000-0002-6307-7932,Pip,Petersen,Graduate Student,U05RT4W2GGH
 0000-0002-3221-9395,Valeria,Hurtado,Graduate Student,U0413FR1FPY
 0000-0002-6823-7798,Ishan,Ghosh-Coutinho,Undergraduate,U03HFJUBQLX
-0009-0005-5452-0671,Jake,Kurlander,Graduate Student,U0413FR1T46
-0000-0002-6825-5283,J.Bryce,Kalmbach,Postdoc,U02JZEYL0HG
+0009-0005-5452-0671,Jacob,Kurlander,Graduate Student,U0413FR1T46
+0000-0002-6825-5283,J.Bryce,Kalmbach,Research Scientist,U02JZEYL0HG
 0000-0001-6147-5761,Tom,Wagg,Graduate Student,U02GUDS6MDW
 0000-0002-9154-3136,Melissa,Graham,Research Scientist,U05CJTQRCCQ
 0000-0002-7530-8857,Arianna,Long,Assistant Professor,U05DL0C9171
@@ -55,3 +53,24 @@ orcid,first_name,last_name,role,slack_id
 0000-0002-4672-8019,Matt,Ketkaroonkul,Undergraduate,U01N7NNMTK9
 0000-0003-4734-2019,Nima,Sedaghat,Research Scientist,U038XEV0885
 0000-0002-8069-3139,Max,Frissell,Undergraduate,U06C9QH8WH3
+0009-0004-8402-9608,Samantha,Gilbert-Janizek,Graduate Student,U010TL0HVS7
+0000-0002-3475-7648,Gourav,Khullar,Postdoc,U05E2UY0E04
+0000-0003-2497-091X,Nora,Shipp,Assistant Professor,U05DTS7CS5C
+0000-0003-1147-831X,Billy,Li,Graduate Student,U07KBJ047DG
+0009-0002-5501-1973,Sam,Charney,Graduate Student,U07KN4KJKJL
+0000-0001-6957-1627,Peter,Ferguson,Postdoc,U06KT2P5NFM
+0000-0002-8354-7356,Arpit,Arora,Postdoc,U06LPUFNW31
+0000-0002-3038-3896,Zhuo,Chen,Postdoc,U04359B7RPH
+0000-0001-5250-2633,Zeljko,Ivezic,Professor,U05RYQY07RS
+0000-0002-1728-8042,Juliana,Karp,Graduate Student,U097XHGDH8T
+0009-0009-9509-476X,Francisca,Chabour Barra,Graduate Student,U05RGUQKXBN
+0000-0001-8551-071X,Yingjie,Cheng,Postdoc,U09G02G5QGJ
+0009-0008-2687-0422,Alexander,Fleming,Undergraduate,U07UQJQ2J23
+0000-0002-2587-0841,Megan,Gialluca,Graduate Student,U02H9AAJZ5J
+0009-0005-9428-9590,Ian,Chow,Graduate Student,U09FSRKJ2DD
+0009-0005-8103-5823,Alex,Ross,Undergraduate,U089FH0H355
+0009-0000-5333-9970,Dylan,Berry,Undergraduate,U06V7B6B4UV
+0009-0004-0059-3229,Devanshi,Singh,Undergraduate,U08EFK0APLP
+0000-0001-9505-1131,Joseph,Murtagh,Postdoc,U0AHZUNDUQN
+0009-0006-9972-6937,Elliott,Burdett,Undergraduate,U0877MAH6DD
+0000-0003-0478-0473,Chin Yi,Tan,Postdoc,U0C1M6YNDJP

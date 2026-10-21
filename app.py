@@ -15,7 +15,8 @@ from ads_query import bold_uw_authors, get_ads_papers, save_papers, get_uw_autho
 # Initializes your app with your bot token and socket mode handler
 app = App(token=os.environ.get("GEOFFREY_BOT_TOKEN"))
 BOT_ID = "U06V23JH71R"
-PAPERS_CHANNEL = "department-arxiv"
+#PAPERS_CHANNEL = "department-arxiv"
+PAPERS_CHANNEL = "bot-testing"
 
 """ ---------- APP HOME ---------- """
 @app.event("app_home_opened")
@@ -870,6 +871,9 @@ def any_new_publications():
 
         # create blocks for each abstract
         abstract = paper['abstract']
+        if abstract is None:
+            abstract = 'Oops! No abstract found.'
+        
         if len(abstract) > 3000:
             abstract = abstract[:3000 - 3] + "..."
 
@@ -1018,6 +1022,7 @@ def every_morning():
 
 # start Geoffrey
 if __name__ == "__main__":
+    any_new_publications()
     scheduler = BackgroundScheduler({'apscheduler.timezone': 'US/Pacific'})
     scheduler.add_job(every_morning, "cron", hour=9, minute=32)
     scheduler.start()
