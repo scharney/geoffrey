@@ -1,4 +1,5 @@
 import os
+from unidecode import unidecode
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 import re
@@ -10,7 +11,7 @@ import pandas as pd
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from ads_query import bold_uw_authors, get_ads_papers, save_papers, get_uw_authors, check_uw_authors
+from ads_query import bold_uw_authors, get_ads_papers, save_papers, get_uw_authors, check_uw_authors, first_name_matches, _name_tokens, resolve_alias
 
 # Initializes your app with your bot token and socket mode handler
 app = App(token=os.environ.get("GEOFFREY_BOT_TOKEN"))
@@ -902,35 +903,26 @@ def any_new_publications():
                                     channel=channel, thread_ts=message["ts"], unfurl_links=False)
 
 
-def get_author_ids(orcids, authors, uw_authors):
+def get_author_ids(orcids, authors, uw_authors=None):
     author_ids = []
-    orcids["first_initial"] = orcids["first_name"].apply(lambda x: x[0].lower())
-    orcids["last_name_lower"] = orcids["last_name"].apply(lambda x: x.lower())
+    last_lower = orcids["last_name"].apply(lambda x: unidecode(str(x)).lower())
 
-    # go through each author in the list
     for author in authors:
-        split_author = list(reversed(author.split(", ")))
+        if author.count(",") != 1:
+            continue
+        last, first = author.split(", ")
+        last = unidecode(last).lower()
 
-        # get their first initial and last name
-        first_name, last_name = split_author[0].split(" ")[0].lower(), split_author[-1].lower()
-        first_initial = first_name[0]
+        # swap alternate names for the roster name
+        first = resolve_alias(last, first)
 
-        # NOTE: It matches either on the full first name or just first initial if the first name is just an initial
-        if last_name in uw_authors:
-            if len(first_name) == 2 and first_name[1] == '.':
-                first_name = first_name[0]
-            found_one = False
-            for option in uw_authors[last_name]:
-                if (len(option) > 1 and option == first_name[:len(option)]) or option == first_name:
-                    found_one = True
-
-            if not found_one:
-                continue
-
-            # find row in the table that matches
-            matched_id = orcids[(orcids["first_initial"] == first_initial) & (orcids["last_name_lower"] == last_name)]
-            if len(matched_id) > 0:
-                author_ids.append(matched_id["slack_id"].values[0])
+        # look for a roster row with the same last name and a compatible first name
+        for idx in orcids.index[last_lower == last]:
+            if first_name_matches(first, orcids.at[idx, "first_name"]):
+                slack_id = orcids.at[idx, "slack_id"]
+                if pd.notna(slack_id) and slack_id not in author_ids:
+                    author_ids.append(slack_id)
+                break
     return author_ids
 
 
@@ -1022,7 +1014,7 @@ def every_morning():
 
 # start Geoffrey
 if __name__ == "__main__":
-    any_new_publications()
+    #any_new_publications()
     scheduler = BackgroundScheduler({'apscheduler.timezone': 'US/Pacific'})
     scheduler.add_job(every_morning, "cron", hour=9, minute=32)
     scheduler.start()

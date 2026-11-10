@@ -1,3 +1,4 @@
+import re
 import ads
 import datetime
 import pandas as pd
@@ -6,6 +7,54 @@ from unidecode import unidecode
 from collections import defaultdict
 
 ADS_DEV_KEY = '6YZse6rBJxHGBDvWpkzn4FuX7LVheVL8WQdOolRm'
+
+NAME_ALIASES = {
+        ("wang", "yuankun"): "david",
+        ("wang", "y"): "david",
+        ("li", "zhuofu"): "chester",
+        ("li", "z"): "chester",
+        ("quinn", "thomas"): "tom",
+        ("tzanidakis", "anastasios"): "andy",
+    }
+
+def resolve_alias(last, first):
+    """Swap an alternate ADS first name for the roster name; otherwise return it unchanged.
+    `last` should already be unidecoded and lowercase."""
+    tokens = _name_tokens(first)
+    if tokens:
+        return NAME_ALIASES.get((last, tokens[0]), first)
+    return first
+
+def _name_tokens(first):
+    """Helps resolve the double first name issue.
+    'Mary Ann' -> ['mary', 'ann'], 'M. A.' -> ['m', 'a'], 'Jean-Luc' -> ['jean', 'luc']"""
+    return [t for t in re.split(r"[\s.\-]+", unidecode(first).lower()) if t]
+
+
+def first_name_matches(ads_first, roster_first):
+    """Helps resolve the double first name issue
+    Compare token by token; an initial on either side matches any name starting with that letter.
+    Extra tokens on one side (e.g. a middle name) are ignored."""
+    ads, roster = _name_tokens(ads_first), _name_tokens(roster_first)
+    if not ads or not roster:
+        return False
+    for a, r in zip(ads, roster):
+        if len(a) == 1 or len(r) == 1:
+            if a[0] != r[0]:
+                return False
+        elif not a.startswith(r):   # startswith keeps your old prefix behaviour (e.g. Yuan -> Yuankun)
+            return False
+    return True
+
+
+def is_uw_author(author, uw_authors):
+    """`author` is an ADS-style 'Last, First Middle' string"""
+    if author.count(",") != 1:
+        return False
+    last, first = author.split(", ")
+    last = unidecode(last).lower()
+    first = resolve_alias(last, first)
+    return any(first_name_matches(first, option) for option in uw_authors.get(last, []))
 
 def get_ads_papers(query, astronomy_collection=True, past_week=False, allowed_types=["article", "eprint"],
                    remove_known_papers=False):
@@ -81,23 +130,10 @@ def check_uw_authors(paper, uw_authors):
     """
     first_author, total_uw = False, 0
     for i, author in enumerate(paper['authors']):
-        if author.count(",") != 1:
-            continue
-        last, first = author.split(", ")
-
-        if len(first) == 2 and first[1] == ".":
-            first = first[0].lower()
-        else:
-            first = first.split(" ")[0].lower()
-        last = unidecode(last).lower()
-
-        if last in uw_authors:
-            for option in uw_authors[last]:
-                if (len(option) > 1 and first[:len(option)] == option) or first == option:
-                    if i == 0:
-                        first_author = True
-                    total_uw += 1
-                    break
+        if is_uw_author(author, uw_authors):
+            if i==0:
+                first_author = True
+            total_uw += 1
     return first_author, total_uw
 
 
@@ -117,15 +153,8 @@ def get_uw_authors():
     uw_authors = defaultdict(list)
     for _, row in uw_authors_table.iterrows():
         uw_authors[row['last_name'].lower()].append(row['first_name'].lower())
-        uw_authors[row['last_name'].lower()].append(row['first_name'][0].lower())
 
-    # HACK: add David and Chester's alternate names (as well as Tom/Thomas Quinn and Andy)
-    uw_authors["wang"].append("yuankun")
-    uw_authors["wang"].append("y")
-    uw_authors["li"].append("zhuofo")
-    uw_authors["li"].append("z")
-    uw_authors["quinn"].append("thomas")
-    uw_authors["tzanidakis"].append("anastasios")
+    #alternate first name hack moved to aliases
     return uw_authors
 
 
@@ -191,12 +220,10 @@ def bold_uw_authors(author_string, uw_authors=None):
             continue
         split_author = list(reversed(author.split(", ")))
         first, last = split_author
-
-        if len(first) == 2 and first[1] == ".":
-            first = first[0].lower()
+        if is_uw_author(author, uw_authors):
+            authors += f"*{' '.join(split_author)}*, "
         else:
-            first = first.split(" ")[0].lower()
-        last = unidecode(last).lower()
+            authors += f"{' '.join(split_author)}, "
 
         # NOTE: The assumption here is that if there's only an initial, then that needs to match, otherwise
         # the entire first name needs to match (case insensitive)
