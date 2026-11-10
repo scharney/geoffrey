@@ -219,24 +219,10 @@ def bold_uw_authors(author_string, uw_authors=None):
         if author.count(",") != 1:
             continue
         split_author = list(reversed(author.split(", ")))
-        first, last = split_author
+        # add asterisks for bold in mrkdwn
         if is_uw_author(author, uw_authors):
             authors += f"*{' '.join(split_author)}*, "
         else:
-            authors += f"{' '.join(split_author)}, "
-
-        # NOTE: The assumption here is that if there's only an initial, then that needs to match, otherwise
-        # the entire first name needs to match (case insensitive)
-        matched = False
-        if last in uw_authors:
-            for option in uw_authors[last]:
-                if (len(option) > 1 and first[:len(option)] == option) or first == option:        
-                    # add asterisks for bold in mrkdwn
-                    matched = True
-                    authors += f"*{' '.join(split_author)}*, "
-                    break
-        
-        if not matched:
             authors += f"{' '.join(split_author)}, "
 
     # add final underscore so the whole thing is italic

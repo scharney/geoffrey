@@ -16,8 +16,95 @@ from ads_query import bold_uw_authors, get_ads_papers, save_papers, get_uw_autho
 # Initializes your app with your bot token and socket mode handler
 app = App(token=os.environ.get("GEOFFREY_BOT_TOKEN"))
 BOT_ID = "U06V23JH71R"
-#PAPERS_CHANNEL = "department-arxiv"
-PAPERS_CHANNEL = "bot-testing"
+PAPERS_CHANNEL = "department-arxiv"
+#PAPERS_CHANNEL = "bot-testing"
+
+# Slack limits: a section block's text must be under 3001 characters and a message can hold at most
+# 50 blocks. We keep a small safety margin on the character limits.
+MAX_SECTION_CHARS = 2900
+MAX_MESSAGE_CHARS = 2900
+MAX_BLOCKS_PER_MESSAGE = 50
+
+
+def split_text(text, limit=MAX_SECTION_CHARS, separators=("\n\n", "\n", ", ", ". ", " ")):
+    """Split text into chunks no longer than `limit`, preferring to break at the given separators"""
+    chunks = []
+    while len(text) > limit:
+        window = text[:limit]
+        cut = -1
+        for sep in separators:
+            idx = window.rfind(sep)
+            if idx > 0:
+                cut = idx + len(sep)
+                break
+        if cut <= 0:
+            cut = limit
+        chunks.append(text[:cut].rstrip())
+        text = text[cut:].lstrip()
+    if text:
+        chunks.append(text)
+    return chunks
+
+
+def text_to_section_blocks(text, wrap="", limit=MAX_SECTION_CHARS):
+    """Turn (possibly very long) mrkdwn text into one or more section blocks.
+
+    `wrap` is re-applied around every chunk (e.g. "_" so italics survive the split)."""
+    if wrap and text.startswith(wrap) and text.endswith(wrap):
+        text = text[len(wrap):-len(wrap)]
+    return [{"type": "section", "text": {"type": "mrkdwn", "text": f"{wrap}{chunk}{wrap}"}}
+            for chunk in split_text(text, limit=limit - 2 * len(wrap))]
+
+
+def block_text_length(block):
+    """Count the characters of text in a block (text plus any fields)"""
+    total = len(block.get("text", {}).get("text", ""))
+    total += sum(len(field["text"]) for field in block.get("fields", []))
+    return total
+
+
+def section_heading(title):
+    return [{"type": "section", "text": {"type": "mrkdwn", "text": f"*{title}*"}},
+            {"type": "divider"}]
+
+
+def pack_roundup_messages(start_blocks, sections):
+    """Pack the roundup into as many messages as needed, keeping each paper's thread with its message.
+
+    Parameters
+    ----------
+    start_blocks : `list`
+        Blocks that open the first message (header + greeting)
+    sections : `list` of (`str`, `list` of (`dict`, `list`))
+        Section titles with their items, each item being (summary block, thread detail blocks)
+
+    Returns
+    -------
+    messages : `list` of `dict`
+        Each has "blocks" (for the channel message) and "threads" (detail messages for its replies)
+    """
+    messages = []
+    current = {"blocks": list(start_blocks), "threads": []}
+
+    def size(blocks):
+        return sum(block_text_length(b) for b in blocks)
+
+    for title, items in sections:
+        for i, (block, thread) in enumerate(items):
+            extra = (section_heading(title) if i == 0 else []) + [block]
+            too_many_blocks = len(current["blocks"]) + len(extra) > MAX_BLOCKS_PER_MESSAGE
+            too_long = size(current["blocks"]) + size(extra) > MAX_MESSAGE_CHARS
+            if (too_many_blocks or too_long) and current["threads"]:
+                messages.append(current)
+                current = {"blocks": [], "threads": []}
+                if i > 0:
+                    extra = section_heading(f"{title} (continued)") + [block]
+            current["blocks"] += extra
+            current["threads"].append(thread)
+
+    if current["blocks"]:
+        messages.append(current)
+    return messages
 
 """ ---------- APP HOME ---------- """
 @app.event("app_home_opened")
@@ -627,13 +714,7 @@ def reply_recent_papers(message):
                                                     "text": f"*{sanitise_tags(paper['title'])}*"
                                                 }
                                             },
-                                            {
-                                                "type": "section",
-                                                "text": {
-                                                    "type": "mrkdwn",
-                                                    "text": authors
-                                                }
-                                            },
+                                            *text_to_section_blocks(authors, wrap="_"),
                                             {
                                                 "type": "section",
                                                 "fields": [
@@ -651,13 +732,7 @@ def reply_recent_papers(message):
                                                     }
                                                 ]
                                             },
-                                            {
-                                                "type": "section",
-                                                "text": {
-                                                    "type": "mrkdwn",
-                                                    "text": f"Abstract: {paper['abstract']}"
-                                                }
-                                            }
+                                            *text_to_section_blocks(f"Abstract: {paper['abstract']}")
                                         ],
                                         channel=message["channel"], thread_ts=thread_ts)
         else:
@@ -775,33 +850,9 @@ def any_new_publications():
         },
     ]
 
-    first_author_blocks = [
-        {
-            "type": "section",
-            "text": {
-                "type": "mrkdwn",
-                "text": f"*First Author Papers*"
-            }
-        },
-		{
-			"type": "divider"
-		},
-    ]
-
-    co_author_blocks = [
-        {
-            "type": "section",
-            "text": {
-                "type": "mrkdwn",
-                "text": f"*Co-Author Papers*"
-            }
-        },
-		{
-			"type": "divider"
-		},
-    ]
-
-    thread_msgs = []
+    # each item is (summary block for the channel message, detail blocks for its thread reply)
+    first_author_items = []
+    co_author_items = []
 
     for paper in papers:
         user_id_strings = [f"<@{user_id}>" for user_id in get_author_ids(orcid_file, paper["authors"], uw_authors)]
@@ -832,75 +883,50 @@ def any_new_publications():
                          f"- including UW authors {author_id_string}")
             }
         }
+
+        item = (new_block, build_paper_detail_blocks(paper))
         if check_uw_authors(paper, uw_authors)[0]:
-            first_author_blocks.append(new_block)
+            first_author_items.append(item)
         else:
-            co_author_blocks.append(new_block)
+            co_author_items.append(item)
 
-
-        # shorten long titles
-        title = sanitise_tags(paper["title"])
-        if len(title) > 150:
-            title = title[:147] + "..."
-
-        # add the same starting blocks for all
-        title_block = [
-            {
-                "type": "header",
-                "text": {
-                    "type": "plain_text",
-                    "text":f"{title}",
-                }
-            },
-        ]
-        content_block = [
-            {
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": bold_uw_authors(paper["authors"])
-                }
-            },
-            {
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": f"<{paper['link']}|*ADS Link*>"
-                }
-            }
-        ]
-
-        # create blocks for each abstract
-        abstract = paper['abstract']
-        if abstract is None:
-            abstract = 'Oops! No abstract found.'
-        
-        if len(abstract) > 3000:
-            abstract = abstract[:3000 - 3] + "..."
-
-        abstract_block = [
-            {
-                "type": "section",
-                "text": {
-                    "type": "mrkdwn",
-                    "text": abstract
-                }
-            }
-        ]
-
-        # combine all of the blocks
-        thread_msgs.append(title_block + content_block + abstract_block)
-
-    blocks = start_blocks + first_author_blocks + co_author_blocks
+    messages = pack_roundup_messages(start_blocks, [("First Author Papers", first_author_items),
+                                                    ("Co-Author Papers", co_author_items)])
 
     channel = find_channel(PAPERS_CHANNEL)
-    message = app.client.chat_postMessage(text="Congrats on your new paper!",
-                                          blocks=blocks, channel=channel, unfurl_links=False)
-    
-    # reply in thread with the abstracts
-    for abstract_blocks in thread_msgs:
-        app.client.chat_postMessage(text="Your paper details:", blocks=abstract_blocks,
-                                    channel=channel, thread_ts=message["ts"], unfurl_links=False)
+    for msg in messages:
+        posted = app.client.chat_postMessage(text="Congrats on your new paper!",
+                                             blocks=msg["blocks"], channel=channel, unfurl_links=False)
+
+        # reply in this message's thread with the details of the papers it lists
+        for detail_blocks in msg["threads"]:
+            app.client.chat_postMessage(text="Your paper details:", blocks=detail_blocks,
+                                        channel=channel, thread_ts=posted["ts"], unfurl_links=False)
+
+
+def build_paper_detail_blocks(paper):
+    """Build the thread reply for one paper, splitting long author lists and abstracts across blocks"""
+    # shorten long titles (header blocks are limited to 150 characters)
+    title = sanitise_tags(paper["title"])
+    if len(title) > 150:
+        title = title[:147] + "..."
+
+    abstract = paper['abstract']
+    if abstract is None:
+        abstract = 'Oops! No abstract found.'
+
+    title_blocks = [{"type": "header", "text": {"type": "plain_text", "text": title}}]
+    link_blocks = [{"type": "section", "text": {"type": "mrkdwn", "text": f"<{paper['link']}|*ADS Link*>"}}]
+    author_blocks = text_to_section_blocks(bold_uw_authors(paper["authors"]), wrap="_")
+    abstract_blocks = text_to_section_blocks(abstract)
+
+    # huge collaborations could still blow the 50 block limit, so trim the author list if needed
+    room_for_authors = MAX_BLOCKS_PER_MESSAGE - len(title_blocks) - len(link_blocks) - len(abstract_blocks) - 1
+    if len(author_blocks) > room_for_authors:
+        author_blocks = author_blocks[:room_for_authors] + [
+            {"type": "section", "text": {"type": "mrkdwn", "text": "_...and many more (see ADS for the full list)_"}}]
+
+    return title_blocks + author_blocks + link_blocks + abstract_blocks
 
 
 def get_author_ids(orcids, authors, uw_authors=None):
