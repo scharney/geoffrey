@@ -57,7 +57,7 @@ def is_uw_author(author, uw_authors):
     return any(first_name_matches(first, option) for option in uw_authors.get(last, []))
 
 def get_ads_papers(query, astronomy_collection=True, past_week=False, allowed_types=["article", "eprint"],
-                   remove_known_papers=False):
+                   remove_known_papers=False, max_age_months=6):
     """Get papers from NASA/ADS based on a query
 
     Parameters
@@ -70,6 +70,11 @@ def get_ads_papers(query, astronomy_collection=True, past_week=False, allowed_ty
         Whether to restrict to papers from the past week, by default False
     allowed_types : `list`, optional
         List of allowed types of papers, by default ["article", "eprint"]
+    remove_known_papers : `bool`, optional
+        Whether to drop papers already in data/papers.csv, by default False
+    max_age_months : `int` or `None`, optional
+        With past_week, drop papers whose publication month is more than this many months ago,
+        by default 3. Set to None to keep every paper ADS returns.
     """
     # append astronomy collection to query if wanted
     if astronomy_collection:
@@ -106,6 +111,17 @@ def get_ads_papers(query, astronomy_collection=True, past_week=False, allowed_ty
                 "keywords": paper.keyword,
                 "publisher": paper.pub
             })
+    # ADS's entdate is when a record was added or re-processed, so an old paper can show up as "new"
+    # (e.g. when ADS ingests a back catalogue or merges records). Drop anything with an old pubdate.
+    if past_week and max_age_months is not None:
+        today = datetime.date.today()
+        months = today.year * 12 + today.month - 1 - max_age_months
+        cutoff = datetime.date(year=months // 12, month=months % 12 + 1, day=1)
+        old_papers = [p for p in papers_dict_list if p["date"] < cutoff]
+        for p in old_papers:
+            print(f"Skipping old paper ({p['date']}): {p['title']}")
+        papers_dict_list = [p for p in papers_dict_list if p["date"] >= cutoff]
+
     if remove_known_papers:
         papers_dict_list = filter_known_papers(papers_dict_list)
     return papers_dict_list
